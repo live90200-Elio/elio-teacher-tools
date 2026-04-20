@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>座標獵人</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0a0a0a;
+    color: #f0f0f0;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  h1 {
+    font-size: 2rem;
+    color: #ff8c00;
+    letter-spacing: 4px;
+    margin-bottom: 6px;
+    text-shadow: 0 0 12px #ff8c0066;
+  }
+
+  .subtitle {
+    color: #888;
+    font-size: 0.85rem;
+    margin-bottom: 20px;
+    letter-spacing: 2px;
+  }
+
+  /* 狀態列 */
+  .status-bar {
+    display: flex;
+    gap: 40px;
+    margin-bottom: 18px;
+    font-size: 1.1rem;
+  }
+
+  .stat-box {
+    text-align: center;
+  }
+
+  .stat-label {
+    font-size: 0.7rem;
+    color: #888;
+    letter-spacing: 2px;
+    display: block;
+  }
+
+  .stat-value {
+    font-size: 1.6rem;
+    color: #ff8c00;
+    font-weight: bold;
+  }
+
+  #timer.danger { color: #ff3333; animation: blink 0.5s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* 棋盤區域 */
+  .board-wrap {
+    position: relative;
+  }
+
+  canvas {
+    display: block;
+    border: 2px solid #ff8c0044;
+    background: #0d0d0d;
+    cursor: crosshair;
+  }
+
+  /* 輸入區 */
+  .input-area {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+    align-items: center;
+  }
+
+  .input-label {
+    color: #888;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+  }
+
+  #guess-input {
+    background: #111;
+    border: 2px solid #ff8c0066;
+    color: #f0f0f0;
+    font-family: 'Courier New', monospace;
+    font-size: 1.1rem;
+    padding: 8px 14px;
+    width: 130px;
+    outline: none;
+    letter-spacing: 2px;
+    transition: border-color 0.2s;
+  }
+
+  #guess-input:focus { border-color: #ff8c00; }
+  #guess-input:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  #submit-btn {
+    background: #ff8c00;
+    color: #000;
+    border: none;
+    font-family: 'Courier New', monospace;
+    font-size: 1rem;
+    font-weight: bold;
+    padding: 9px 20px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: background 0.15s, transform 0.1s;
+  }
+
+  #submit-btn:hover:not(:disabled) { background: #ffaa33; transform: scale(1.03); }
+  #submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* 訊息 */
+  #message {
+    height: 28px;
+    margin-top: 10px;
+    font-size: 1rem;
+    letter-spacing: 1px;
+    text-align: center;
+    transition: color 0.2s;
+  }
+
+  /* 結束畫面 */
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000000cc;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    backdrop-filter: blur(4px);
+  }
+
+  #overlay.show { display: flex; }
+
+  .result-box {
+    background: #111;
+    border: 2px solid #ff8c00;
+    padding: 40px 60px;
+    text-align: center;
+    box-shadow: 0 0 40px #ff8c0044;
+  }
+
+  .result-title {
+    font-size: 1.6rem;
+    color: #ff8c00;
+    letter-spacing: 4px;
+    margin-bottom: 16px;
+  }
+
+  .result-score {
+    font-size: 4rem;
+    color: #fff;
+    font-weight: bold;
+    margin-bottom: 8px;
+  }
+
+  .result-score span { color: #ff8c00; }
+
+  .result-sub {
+    color: #888;
+    font-size: 0.85rem;
+    margin-bottom: 30px;
+  }
+
+  #restart-btn {
+    background: transparent;
+    border: 2px solid #ff8c00;
+    color: #ff8c00;
+    font-family: 'Courier New', monospace;
+    font-size: 1rem;
+    padding: 10px 32px;
+    cursor: pointer;
+    letter-spacing: 3px;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  #restart-btn:hover { background: #ff8c00; color: #000; }
+
+  /* 開始畫面 */
+  #start-overlay {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    background: #000000ee;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+
+  .start-box {
+    background: #111;
+    border: 2px solid #ff8c00;
+    padding: 40px 60px;
+    text-align: center;
+    box-shadow: 0 0 40px #ff8c0044;
+  }
+
+  .start-title {
+    font-size: 2rem;
+    color: #ff8c00;
+    letter-spacing: 6px;
+    margin-bottom: 10px;
+  }
+
+  .start-rules {
+    color: #aaa;
+    font-size: 0.85rem;
+    line-height: 2;
+    margin-bottom: 30px;
+    text-align: left;
+  }
+
+  .start-rules span { color: #ff8c00; }
+
+  #start-btn {
+    background: #ff8c00;
+    border: none;
+    color: #000;
+    font-family: 'Courier New', monospace;
+    font-size: 1.1rem;
+    font-weight: bold;
+    padding: 12px 40px;
+    cursor: pointer;
+    letter-spacing: 4px;
+    transition: background 0.15s;
+  }
+
+  #start-btn:hover { background: #ffaa33; }
+</style>
+</head>
+<body>
+
+<h1>座標獵人</h1>
+<p class="subtitle">COORDINATE HUNTER</p>
+
+<div class="status-bar">
+  <div class="stat-box">
+    <span class="stat-label">SCORE</span>
+    <span class="stat-value" id="score">0</span>
+  </div>
+  <div class="stat-box">
+    <span class="stat-label">TIME</span>
+    <span class="stat-value" id="timer">60</span>
+  </div>
+  <div class="stat-box">
+    <span class="stat-label">FOUND</span>
+    <span class="stat-value" id="found">0/10</span>
+  </div>
+</div>
+
+<div class="board-wrap">
+  <canvas id="board" width="480" height="480"></canvas>
+</div>
+
+<div class="input-area">
+  <span class="input-label">猜座標：</span>
+  <input id="guess-input" type="text" placeholder="x,y" maxlength="7" autocomplete="off" spellcheck="false">
+  <button id="submit-btn">確認</button>
+</div>
+
+<div id="message"></div>
+
+<!-- 開始畫面 -->
+<div id="start-overlay">
+  <div class="start-box">
+    <div class="start-title">座標獵人</div>
+    <div class="start-rules">
+      ▸ 棋盤範圍：<span>x, y 各 -5 到 5</span>，共 11×11 格點<br>
+      ▸ 隱藏了 <span>10 個座標</span>，在時間內找出越多越好<br>
+      ▸ 輸入格式：<span>x,y</span>（例如 <span>2,-3</span> 或 <span>0,5</span>）<br>
+      ▸ 時間限制：<span>60 秒</span><br>
+      ▸ 命中後座標會標記在棋盤上 🎯
+    </div>
+    <button id="start-btn">開始遊戲</button>
+  </div>
+</div>
+
+<!-- 結束畫面 -->
+<div id="overlay">
+  <div class="result-box">
+    <div class="result-title">遊戲結束</div>
+    <div class="result-score" id="final-score">0<span>/10</span></div>
+    <div class="result-sub" id="result-sub">繼續加油！</div>
+    <button id="restart-btn">再玩一次</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+
+const SIZE = 480;
+const MARGIN = 40;
+const STEP = (SIZE - MARGIN * 2) / 10; // 格距
+const HALF = 5;
+
+// 座標轉畫布像素
+function toPixel(v) { return MARGIN + (v + HALF) * STEP; }
+// 像素轉座標
+function toCoord(px) { return Math.round((px - MARGIN) / STEP - HALF); }
+
+let targets = [];
+let hits = new Set();
+let score = 0;
+let foundCount = 0;
+let timerVal = 60;
+let interval = null;
+let running = false;
+
+// ── 畫棋盤 ──────────────────────────────────────────────
+function drawBoard() {
+  ctx.clearRect(0, 0, SIZE, SIZE);
+
+  // 網格線
+  ctx.strokeStyle = '#1e1e1e';
+  ctx.lineWidth = 1;
+  for (let i = -HALF; i <= HALF; i++) {
+    const x = toPixel(i), y = toPixel(i);
+    ctx.beginPath(); ctx.moveTo(x, MARGIN); ctx.lineTo(x, SIZE - MARGIN); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(MARGIN, y); ctx.lineTo(SIZE - MARGIN, y); ctx.stroke();
+  }
+
+  // 軸線
+  ctx.strokeStyle = '#444';
+  ctx.lineWidth = 1.5;
+  const mid = toPixel(0);
+  ctx.beginPath(); ctx.moveTo(mid, MARGIN); ctx.lineTo(mid, SIZE - MARGIN); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(MARGIN, mid); ctx.lineTo(SIZE - MARGIN, mid); ctx.stroke();
+
+  // 刻度標籤
+  ctx.fillStyle = '#555';
+  ctx.font = '11px Courier New';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let i = -HALF; i <= HALF; i++) {
+    if (i === 0) continue;
+    ctx.fillText(i, toPixel(i), SIZE - MARGIN + 6);
+  }
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = -HALF; i <= HALF; i++) {
+    if (i === 0) continue;
+    ctx.fillText(i, MARGIN - 6, toPixel(i));
+  }
+  // 原點
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#666';
+  ctx.fillText('O', mid - 4, mid + 4);
+
+  // 軸箭頭標籤
+  ctx.fillStyle = '#ff8c00';
+  ctx.font = 'bold 13px Courier New';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText('x', SIZE - MARGIN + 10, mid + 6);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.fillText('y', mid - 4, MARGIN - 10);
+
+  // 格點
+  ctx.fillStyle = '#2a2a2a';
+  for (let i = -HALF; i <= HALF; i++) {
+    for (let j = -HALF; j <= HALF; j++) {
+      ctx.beginPath();
+      ctx.arc(toPixel(i), toPixel(j), 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 命中標記
+  hits.forEach(key => {
+    const [hx, hy] = key.split(',').map(Number);
+    const px = toPixel(hx), py = toPixel(hy);
+    // 橘色圓圈
+    ctx.strokeStyle = '#ff8c00';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    // 中心點
+    ctx.fillStyle = '#ff8c00';
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI * 2);
+    ctx.fill();
+    // 座標文字
+    ctx.fillStyle = '#ffaa33';
+    ctx.font = 'bold 10px Courier New';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`(${hx},${hy})`, px, py - 12);
+  });
+}
+
+// ── 產生隨機目標 ──────────────────────────────────────────
+function generateTargets() {
+  const pool = new Set();
+  while (pool.size < 10) {
+    const x = Math.floor(Math.random() * 11) - 5;
+    const y = Math.floor(Math.random() * 11) - 5;
+    pool.add(`${x},${y}`);
+  }
+  targets = [...pool];
+}
+
+// ── 開始遊戲 ──────────────────────────────────────────────
+function startGame() {
+  score = 0; foundCount = 0; timerVal = 60; hits.clear();
+  document.getElementById('score').textContent = 0;
+  document.getElementById('timer').textContent = 60;
+  document.getElementById('found').textContent = '0/10';
+  document.getElementById('message').textContent = '';
+  document.getElementById('timer').classList.remove('danger');
+  document.getElementById('guess-input').disabled = false;
+  document.getElementById('submit-btn').disabled = false;
+  document.getElementById('guess-input').value = '';
+  document.getElementById('guess-input').focus();
+
+  generateTargets();
+  drawBoard();
+  running = true;
+
+  clearInterval(interval);
+  interval = setInterval(() => {
+    timerVal--;
+    document.getElementById('timer').textContent = timerVal;
+    if (timerVal <= 10) document.getElementById('timer').classList.add('danger');
+    if (timerVal <= 0) endGame();
+  }, 1000);
+}
+
+// ── 結束遊戲 ──────────────────────────────────────────────
+function endGame() {
+  clearInterval(interval);
+  running = false;
+  document.getElementById('guess-input').disabled = true;
+  document.getElementById('submit-btn').disabled = true;
+
+  const comments = ['繼續加油！', '不錯喔！', '很厲害！', '完美！🎉'];
+  const lvl = score <= 3 ? 0 : score <= 6 ? 1 : score <= 9 ? 2 : 3;
+  document.getElementById('final-score').innerHTML = `${score}<span>/10</span>`;
+  document.getElementById('result-sub').textContent = comments[lvl];
+  document.getElementById('overlay').classList.add('show');
+}
+
+// ── 解析輸入 ──────────────────────────────────────────────
+function parseInput(raw) {
+  const s = raw.trim().replace(/，/g, ',').replace(/\s/g, '');
+  const m = s.match(/^(-?\d+),(-?\d+)$/);
+  if (!m) return null;
+  const x = parseInt(m[1]), y = parseInt(m[2]);
+  if (x < -5 || x > 5 || y < -5 || y > 5) return null;
+  return { x, y };
+}
+
+// ── 猜測邏輯 ──────────────────────────────────────────────
+function guess() {
+  if (!running) return;
+  const input = document.getElementById('guess-input');
+  const msg = document.getElementById('message');
+  const val = input.value;
+  const parsed = parseInput(val);
+
+  if (!parsed) {
+    msg.style.color = '#ff4444';
+    msg.textContent = '格式錯誤！請輸入 x,y（例如 2,-3）';
+    input.select();
+    return;
+  }
+
+  const key = `${parsed.x},${parsed.y}`;
+
+  if (hits.has(key)) {
+    msg.style.color = '#888';
+    msg.textContent = `(${parsed.x}, ${parsed.y}) 已經找到過了`;
+    input.select();
+    return;
+  }
+
+  if (targets.includes(key)) {
+    hits.add(key);
+    score++; foundCount++;
+    document.getElementById('score').textContent = score;
+    document.getElementById('found').textContent = `${foundCount}/10`;
+    msg.style.color = '#ff8c00';
+    msg.textContent = `✔ 命中 (${parsed.x}, ${parsed.y})！`;
+    drawBoard();
+    if (foundCount === 10) endGame();
+  } else {
+    msg.style.color = '#666';
+    msg.textContent = `✘ (${parsed.x}, ${parsed.y}) 沒有目標`;
+  }
+
+  input.value = '';
+  input.focus();
+}
+
+// ── 事件綁定 ──────────────────────────────────────────────
+document.getElementById('submit-btn').addEventListener('click', guess);
+document.getElementById('guess-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') guess();
+});
+document.getElementById('start-btn').addEventListener('click', () => {
+  document.getElementById('start-overlay').style.display = 'none';
+  startGame();
+});
+document.getElementById('restart-btn').addEventListener('click', () => {
+  document.getElementById('overlay').classList.remove('show');
+  startGame();
+});
+
+// 初始畫一下棋盤（當作背景）
+drawBoard();
+</script>
+</body>
+</html>
